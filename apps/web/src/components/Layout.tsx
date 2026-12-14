@@ -4,8 +4,9 @@ import { useTranslation } from "react-i18next";
 import { useAuth, setLanguage } from "../auth";
 import { Icon, Toaster } from "./ui";
 import { NotificationBell } from "./NotificationBell";
+import { useMode, LITE_PATHS } from "../mode";
 
-interface NavItem { to: string; icon: string; key: string; perms?: string[]; soon?: boolean }
+interface NavItem { to: string; icon: string; key: string; perms?: string[]; soon?: boolean; liteOnly?: boolean }
 interface NavGroup { key: string; items: NavItem[] }
 
 const NAV: NavGroup[] = [
@@ -18,6 +19,7 @@ const NAV: NavGroup[] = [
   ] },
   { key: "nav.operations", items: [
     { to: "/requests", icon: "report", key: "ops.requests", perms: ["request.create", "request.approve", "issue.execute", "delegation.own"] },
+    { to: "/direct-receipts", icon: "download", key: "lite.directReceipts", perms: ["receipt.execute", "warehouse.read"], liteOnly: true },
     { to: "/inbound/receipts", icon: "download", key: "ops.receipts", perms: ["receipt.execute", "inspection.execute", "grn.post"] },
     { to: "/inbound/pos", icon: "sheet", key: "ops.purchaseOrders", perms: ["po.read"] },
     { to: "/stock", icon: "chart", key: "ops.stock", perms: ["warehouse.read"] },
@@ -56,6 +58,7 @@ export function Layout() {
   const nav = useNavigate();
   const loc = useLocation();
   const [open, setOpen] = useState(false);
+  const lite = useMode() === "lite";
   const lang = i18n.language as "ar" | "en";
   const name = lang === "ar" ? me?.nameAr : me?.nameEn;
   const initial = (name ?? "?").trim().charAt(0);
@@ -68,6 +71,7 @@ export function Layout() {
           <img className="iarda-logo" src="/brand/assets/logo/iarda-logo.png" alt={t("app.org")} />
         </a>
         <span className="app-header__title">{t("app.short")}</span>
+        {lite && <span className="mode-pill">{t("lite.mode")}</span>}
         <span className="app-header__spacer" />
         <div className="app-header__actions">
           <button className="btn btn--ghost btn--sm" type="button" onClick={() => setLanguage(lang === "ar" ? "en" : "ar", true)}>{t("app.switchLang")}</button>
@@ -85,7 +89,7 @@ export function Layout() {
 
       <nav className={`app-sidebar${open ? " is-open" : ""}`} aria-label={t("nav.menu")} onClick={() => setOpen(false)}>
         {NAV.map((g) => {
-          const items = g.items.filter((i) => !i.perms || can(...i.perms));
+          const items = g.items.filter((i) => (!i.perms || can(...i.perms)) && (lite ? LITE_PATHS.has(i.to) : !i.liteOnly));
           if (!items.length) return null;
           return (
             <div key={g.key}>

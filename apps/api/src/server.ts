@@ -27,6 +27,7 @@ import { phase3Routes } from "./modules/phase3.ts";
 import { phase4Routes } from "./modules/phase4.ts";
 import { phase5Routes } from "./modules/phase5.ts";
 import { integrationRoutes } from "./modules/integration.ts";
+import { liteRoutes } from "./modules/lite.ts";
 
 export async function buildServer(opts: { logger?: boolean } = {}): Promise<FastifyInstance> {
   const app = Fastify({
@@ -105,6 +106,7 @@ export async function buildServer(opts: { logger?: boolean } = {}): Promise<Fast
   await app.register(phase4Routes);
   await app.register(phase5Routes);
   await app.register(integrationRoutes);
+  await app.register(liteRoutes);
   startScheduler(app);
 
   app.get("/api/health", { schema: { hide: true } }, async () => ({ ok: true }));

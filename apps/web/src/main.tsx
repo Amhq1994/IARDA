@@ -23,6 +23,7 @@ import { SettingsPage } from "./pages/Settings";
 import { AuditPage } from "./pages/Audit";
 import { ProfilePage } from "./pages/Profile";
 import { RequestsPage, RequestFormPage, RequestDetailPage, DeliveryNotePage } from "./pages/Requests";
+import { DirectReceiptsPage, DirectReceiptFormPage, DirectReceiptDetailPage } from "./pages/Lite";
 import { ReceiptsPage, ReceiptDetailPage, PurchaseOrdersPage, PurchaseOrderDetailPage } from "./pages/Inbound";
 import { StockPage } from "./pages/Stock";
 import { MobileHome, MobilePutawayList, MobilePutawayTask, MobilePickLists, MobilePickList, MobileLookup, MobileCountList, MobileCount, MobileMove } from "./pages/Mobile";
@@ -86,6 +87,9 @@ const router = makeRouter([
       { path: "requests", element: <Guard perms={["request.create", "request.approve", "issue.execute", "audit.read", "delegation.own"]}><RequestsPage /></Guard> },
       { path: "requests/new", element: <Guard perms={["request.create"]}><RequestFormPage /></Guard> },
       { path: "requests/:id", element: <RequestDetailPage /> },
+      { path: "direct-receipts", element: <Guard perms={["receipt.execute", "warehouse.read"]}><DirectReceiptsPage /></Guard> },
+      { path: "direct-receipts/new", element: <Guard perms={["receipt.execute"]}><DirectReceiptFormPage /></Guard> },
+      { path: "direct-receipts/:id", element: <Guard perms={["receipt.execute", "warehouse.read"]}><DirectReceiptDetailPage /></Guard> },
       { path: "requests/:id/edit", element: <Guard perms={["request.create"]}><RequestFormPage /></Guard> },
       { path: "delivery-notes/:id", element: <DeliveryNotePage /> },
       { path: "inbound/receipts", element: <Guard perms={["receipt.execute", "inspection.execute", "grn.post", "po.read"]}><ReceiptsPage /></Guard> },

@@ -5,6 +5,7 @@ import { api } from "../api";
 import { useAuth } from "../auth";
 import { Alert, Icon, Loading, Meter, PageHead, Section, StatusBadge } from "../components/ui";
 import { fmtDate, fmtNum, useL } from "../util";
+import { useMode } from "../mode";
 
 function Kpi({ icon, label, value, to, tone }: { icon: string; label: string; value: number | string; to?: string; tone?: "gold" }) {
   const body = (
@@ -23,6 +24,7 @@ export function DashboardPage() {
   const lang = i18n.language;
   const q = useQuery({ queryKey: ["dashboard"], queryFn: () => api.get("/api/dashboard"), enabled: can("dashboard.view", "mobile.tasks") });
   const d: any = q.data ?? {};
+  const lite = useMode() === "lite";
   const name = lang === "ar" ? me?.nameAr : me?.nameEn;
 
   return (
@@ -50,12 +52,17 @@ export function DashboardPage() {
           {d.operations && <>
             <Kpi icon="report" label={t("ops.fulfil")} value={d.operations.to_fulfil} to="/requests?view=fulfil" />
             <Kpi icon="alert" label={t("ops.overdue")} value={d.operations.overdue} to="/requests?view=all" tone={d.operations.overdue ? "gold" : undefined} />
-            <Kpi icon="download" label={`${t("rcvStatus.in_inspection")} / ${t("ops.grn")}`} value={`${d.operations.in_inspection} / ${d.operations.awaiting_grn}`} to="/inbound/receipts" />
-            <Kpi icon="map" label={`${t("ops.putaway")} / ${t("ops.picking")}`} value={`${d.operations.putaway_open} / ${d.operations.picks_open}`} to="/m" />
+            {lite ? <>
+              <Kpi icon="download" label={t("lite.directReceipts")} value={t("lite.newReceipt")} to="/direct-receipts/new" />
+              {d.control && <Kpi icon="table" label={t("inv.counts")} value={d.control.counts_open} to="/counts" />}
+            </> : <>
+              <Kpi icon="download" label={`${t("rcvStatus.in_inspection")} / ${t("ops.grn")}`} value={`${d.operations.in_inspection} / ${d.operations.awaiting_grn}`} to="/inbound/receipts" />
+              <Kpi icon="map" label={`${t("ops.putaway")} / ${t("ops.picking")}`} value={`${d.operations.putaway_open} / ${d.operations.picks_open}`} to="/m" />
+            </>}
           </>}
         </section>
       )}
-      {d.control && (
+      {d.control && !lite && (
         <section className="grid grid--kpi section">
           <Kpi icon="slides" label={t("inv.inTransit")} value={d.control.in_transit} to="/transfers" />
           <Kpi icon="table" label={t("inv.counts")} value={d.control.counts_open} to="/counts" />
@@ -161,7 +168,7 @@ export function DashboardPage() {
               ))}
             </Section>
           )}
-          <Section icon="star" title={t("dash.kpis")} className="card card--cream" actions={<Link className="btn btn--ghost btn--sm" to="/kpis">{t("kpi.kpis")} ←</Link>}>
+          {!lite && <Section icon="star" title={t("dash.kpis")} className="card card--cream" actions={<Link className="btn btn--ghost btn--sm" to="/kpis">{t("kpi.kpis")} ←</Link>}>
             {(lang === "ar"
               ? [["دقة المخزون", "≥ 98%"], ["معدل التلبية", "≥ 95%"], ["زمن دورة الطلب", "≤ 24 ساعة"], ["من الرصيف إلى التخزين", "≤ 48 ساعة"], ["المخزون الراكد", "≤ 10%"], ["نفاد الأصناف الحرجة", "= 0"], ["إشغال المساحات", "75–85%"]]
               : [["Inventory accuracy", "≥ 98%"], ["Fill rate", "≥ 95%"], ["Request cycle time", "≤ 24 h"], ["Dock-to-stock", "≤ 48 h"], ["Dead stock", "≤ 10%"], ["Critical stock-outs", "= 0"], ["Space utilisation", "75–85%"]]
@@ -172,7 +179,7 @@ export function DashboardPage() {
               return <div className="kpi-target" key={k}><span>{k}</span><span>{actual && <b className="ltr">{actual}</b>}<span className="ltr muted">{actual ? `(${v})` : v}</span></span></div>;
             })}
 
-          </Section>
+          </Section>}
         </div>
       </div>
     </>

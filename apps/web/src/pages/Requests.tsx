@@ -7,6 +7,8 @@ import { useAuth } from "../auth";
 import { Alert, Empty, Field, Icon, Loading, Modal, PageHead, Pagination, Section, Tabs, toast } from "../components/ui";
 import { DocBadge, SignaturePad, Timeline } from "../components/ops";
 import { errorText, fmtDate, fmtNum, fmtSar, useL } from "../util";
+import { useMode } from "../mode";
+import { IssueDirectModal } from "./Lite";
 
 const TYPES = ["issue", "urgent", "work_order", "custody", "reservation"] as const;
 
@@ -209,6 +211,8 @@ export function RequestDetailPage() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const [modal, setModal] = useState<null | string>(null);
+  const lite = useMode() === "lite";
+  const { can } = useAuth();
   const q = useQuery({ queryKey: ["request", id], queryFn: () => api.get(`/api/requests/${id}`) });
   const m: any = q.data;
   const refresh = () => { qc.invalidateQueries({ queryKey: ["request", id] }); qc.invalidateQueries({ queryKey: ["requests"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["notifications"] }); };
@@ -235,12 +239,14 @@ export function RequestDetailPage() {
             <button className="btn btn--secondary" onClick={() => setModal("return")}>{t("ops.returnForRevision")}</button>
             <button className="btn btn--secondary" onClick={() => setModal("reject")}>{t("ops.reject")}</button>
           </>}
-          {a.reserve && <button className="btn btn--primary" onClick={() => act(async () => {
+          {lite && (a.reserve || a.releasePicks || a.deliver || (m.status === "picking" && can("issue.execute"))) &&
+            <button className="btn btn--primary" onClick={() => setModal("issueDirect")}><Icon name="check" />{t("lite.issueDirect")}</button>}
+          {!lite && a.reserve && <button className="btn btn--primary" onClick={() => act(async () => {
             const r = await api.post(`/api/requests/${id}/reserve`);
             if (r.shortages?.length) toast.error(r.shortages.map((s: any) => `${s.item}: −${fmtNum(s.short)}`).join(" · "));
           })}><Icon name="lock" />{t("ops.reserve")}</button>}
-          {a.releasePicks && <button className="btn btn--primary" onClick={() => setModal("picks")}><Icon name="table" />{t("ops.releasePicks")}</button>}
-          {a.deliver && <button className="btn btn--primary" onClick={() => setModal("deliver")}><Icon name="check" />{t("ops.deliver")}</button>}
+          {!lite && a.releasePicks && <button className="btn btn--primary" onClick={() => setModal("picks")}><Icon name="table" />{t("ops.releasePicks")}</button>}
+          {!lite && a.deliver && <button className="btn btn--primary" onClick={() => setModal("deliver")}><Icon name="check" />{t("ops.deliver")}</button>}
           {a.shortClose && <button className="btn btn--secondary" onClick={() => setModal("shortClose")}>{t("ops.shortClose")}</button>}
           {a.cancel && <button className="btn btn--ghost" onClick={() => setModal("cancel")}>{t("ops.cancel")}</button>}
         </>} />
@@ -328,6 +334,11 @@ export function RequestDetailPage() {
       )}
       {modal === "picks" && <PickListModal warehouseId={m.warehouse_id} onClose={() => setModal(null)}
         onSubmit={(assignTo) => act(() => api.post(`/api/requests/${id}/pick-list`, { assignTo }))} />}
+      {modal === "issueDirect" && <IssueDirectModal m={m} onClose={() => setModal(null)} onSubmit={(b) => act(async () => {
+        const r = await api.post(`/api/requests/${id}/issue-direct`, b);
+        if (r.shortages?.length) toast.error(r.shortages.map((s: any) => `${s.item}: −${fmtNum(s.short)}`).join(" · "));
+        nav(`/delivery-notes/${r.deliveryNoteId}`);
+      }, t("lite.issued"))} />}
       {modal === "deliver" && <DeliverModal m={m} onClose={() => setModal(null)} onSubmit={(b) => act(async () => {
         const r = await api.post(`/api/requests/${id}/deliver`, b);
         nav(`/delivery-notes/${r.deliveryNoteId}`);

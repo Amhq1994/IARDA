@@ -20,6 +20,8 @@ const { migrate } = await import("../../api/src/db/migrate.ts");
 await migrate("pglite", "wms_app", console.log);
 const { seed } = await import("../../api/seed/seed.ts");
 await seed("pglite", console.log);
+// DEMO_MODE=lite builds the lite-mode demo (الوضع المبسّط); the default keeps the full system.
+if (process.env.DEMO_MODE === "lite") await db.exec(`UPDATE setting SET value = '"lite"' WHERE key = 'app.mode'`);
 
 const check = (await db.query(`SELECT (SELECT sum(qty) FROM stock_ledger) = (SELECT sum(qty_on_hand) FROM stock_balance) AS qty_ok,
   (SELECT sum(value) FROM stock_ledger) = (SELECT sum(total_value) FROM item_valuation) AS value_ok,

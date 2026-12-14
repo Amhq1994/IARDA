@@ -425,3 +425,33 @@ export async function slaSweep(c: Tx) {
   }
   return late.length;
 }
+
+/**
+ * Lite mode: one-step issue. Reserves (FIFO/FEFO), releases the pick list to the issuer, marks every
+ * open task as picked (no scanning) and posts the goods issue with the receiver's signature.
+ * Picks up from whatever stage the request is in, so a request started in full mode can be finished here.
+ */
+export async function issueDirect(c: Tx, actorId: string, id: string, b: Parameters<typeof deliver>[3]) {
+  if ((await setting(c, "app.mode", "full")) !== "lite") {
+    throw new ApiError(409, "lite_mode_only", "الصرف المباشر متاح في الوضع المبسّط فقط", "Direct issue is available in lite mode only");
+  }
+  let mr = await lockMr(c, id);
+  let shortages: any[] = [];
+  if (["approved", "partially_delivered"].includes(mr.status)) shortages = (await reserveStock(c, actorId, id)).shortages;
+  mr = await lockMr(c, id);
+  if (mr.status === "reserved") await releasePickList(c, actorId, id, actorId);
+  mr = await lockMr(c, id);
+  if (mr.status === "picking") {
+    const tasks = await many(c, `SELECT t.id, t.qty, t.mr_line_id, t.pick_list_id FROM pick_task t JOIN pick_list pl ON pl.id = t.pick_list_id
+                                 WHERE pl.mr_id = $1 AND t.status = 'open' FOR UPDATE OF t`, [id]);
+    for (const t of tasks) {
+      await c.query("UPDATE pick_task SET qty_picked = qty, status = 'picked', picked_by = $2, picked_at = now() WHERE id = $1", [t.id, actorId]);
+      await c.query("UPDATE mr_line SET qty_picked = qty_picked + $2 WHERE id = $1", [t.mr_line_id, t.qty]);
+    }
+    await c.query(`UPDATE pick_list SET status = 'done', completed_at = now() WHERE mr_id = $1 AND status IN ('open','in_progress')`, [id]);
+    await c.query("UPDATE material_request SET status = 'ready_for_delivery' WHERE id = $1", [id]);
+    await docEvent(c, "MR", id, "picked", { from: "picking", to: "ready_for_delivery", actorId, comment: "lite mode: direct issue" });
+  }
+  const out = await deliver(c, actorId, id, b);
+  return { ...out, shortages };
+}

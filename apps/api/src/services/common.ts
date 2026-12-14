@@ -8,7 +8,7 @@ export type Tx = pg.PoolClient;
 const PREFIX: Record<string, string> = {
   MR: "MR", PO: "PO", ASN: "ASN", RCV: "RCV", GRN: "GRN", PUT: "PUT", PCK: "PCK", DN: "DN", INV: "INV",
   TR: "TR", ADJ: "ADJ", RET: "RET", RTV: "RTV", CNT: "CNT", DSP: "DSP",
-  PLN: "PLN", PR: "PR", JE: "JE", PRV: "PRV", CUS: "CUS", CL: "CL", CRT: "CRT",
+  PLN: "PLN", PR: "PR", JE: "JE", PRV: "PRV", CUS: "CUS", CL: "CL", CRT: "CRT", DRC: "DRC",
 };
 
 export function hijriYear(d = new Date()): string {

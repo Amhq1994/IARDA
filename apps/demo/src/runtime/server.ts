@@ -19,6 +19,7 @@ import { phase3Routes } from "../../../api/src/modules/phase3.ts";
 import { phase4Routes } from "../../../api/src/modules/phase4.ts";
 import { phase5Routes } from "../../../api/src/modules/phase5.ts";
 import { integrationRoutes } from "../../../api/src/modules/integration.ts";
+import { liteRoutes } from "../../../api/src/modules/lite.ts";
 import { runJob } from "../../../api/src/jobs.ts";
 import { slaSweep } from "../../../api/src/services/requests.ts";
 import { dispatchEmails } from "../../../api/src/services/mailer.ts";
@@ -42,7 +43,7 @@ export async function buildDemoServer() {
     return rep.status(500).send({ error: { code: "internal", message_ar: "حدث خطأ غير متوقع", message_en: String(err?.message ?? "Unexpected error"), requestId: req.id } });
   });
   for (const r of [authRoutes, itemRoutes, catalogRoutes, warehouseRoutes, adminRoutes, auditRoutes, attachmentRoutes, dashboardRoutes, inventoryRoutes,
-    inboundRoutes, requestRoutes, phase3Routes, phase4Routes, phase5Routes, integrationRoutes]) await app.register(r as any);
+    inboundRoutes, requestRoutes, phase3Routes, phase4Routes, phase5Routes, integrationRoutes, liteRoutes]) await app.register(r as any);
   app.get("/api/health", async () => ({ ok: true, demo: true }));
 
   const sys = async () => (await pool.query("SELECT id FROM app_user WHERE username = 'system'")).rows[0]?.id as string;

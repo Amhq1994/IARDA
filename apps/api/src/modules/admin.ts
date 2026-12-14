@@ -182,6 +182,7 @@ export async function adminRoutes(app: FastifyInstance) {
   app.put("/api/settings/:key", { preHandler: requirePerm("admin.settings"), schema: { tags: ["admin"] } }, async (req) => {
     const { key } = parse(z.object({ key: z.string().max(80) }), req.params);
     const b = parse(z.object({ value: z.unknown(), version: versionField }), req.body);
+    if (key === "app.mode" && b.value !== "full" && b.value !== "lite") throw E.invalid([{ path: "value", message: "must_be_full_or_lite" }]);
     return withTx(txCtx(req), async (c) => {
       const cur = await one(c, "SELECT version FROM setting WHERE key = $1 FOR UPDATE", [key]);
       if (!cur) throw E.notFound("setting");

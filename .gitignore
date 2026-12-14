@@ -13,6 +13,7 @@ storage-test/
 apps/web/dist/
 backups/
 apps/demo/dist/
+apps/demo/dist-lite/
 apps/demo/dist-snapshot/
 
 .env
