@@ -6,7 +6,8 @@
 //                       created with APP_DB_PASSWORD and used; if the database refuses CREATE ROLE, the owner
 //                       connection is used and a warning is logged.
 //   SEED_MODE           "demo" loads the demonstration data set once (testing only); anything else seeds nothing.
-//   SEED_CATALOG        "site" seeds the site's real items and counted quantities instead of the demo catalogue.
+//   SEED_CATALOG        "site" seeds the site's real items and counted quantities instead of the demo catalogue,
+//                       and keeps only the owner account (applied once; see seed/site-users.ts).
 //   RESET_DATA_TOKEN    one-time full reset: when set to a value not yet applied, ALL data is erased (schema dropped)
 //                       and the database is rebuilt and reseeded; the value is then stored, so later restarts with
 //                       the same value change nothing. Use a new value for another reset. Never set it in production.
@@ -81,6 +82,10 @@ await migrate(owner, role, (m) => console.log(m));
 if (env.SEED_MODE === "demo") {
   const { seed } = await import("../seed/seed.ts");
   await seed(env.DATABASE_URL!, (m) => console.log(m));
+}
+if (env.SEED_CATALOG === "site") {
+  const { applySiteUsers } = await import("../seed/site-users.ts");
+  await applySiteUsers(owner, (m) => console.log(m));
 }
 if (resetToken) {
   const c = new pg.Client({ connectionString: owner });
