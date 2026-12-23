@@ -3,6 +3,9 @@
 //   DoA matrix, executive approver, opening balances (lots, serials, near-expiry), POs/ASNs/receipts in
 //   every stage, material requests in every state, an active delegation and an overdue escalation.
 import pg from "pg";
+import { SITE_QTY } from "./site-catalog.ts";
+
+const SITE = process.env.SEED_CATALOG === "site";
 import { deflateSync } from "node:zlib";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -122,6 +125,25 @@ export async function seedPhase2(databaseUrl = config.databaseUrl, log = console
       await c.query(`INSERT INTO setting (key, value, description_ar, description_en) VALUES ('inspection.min_members', '2', 'الحد الأدنى لأعضاء لجنة الفحص', 'Minimum inspection committee members')
                      ON CONFLICT (key) DO NOTHING`);
     });
+
+    if (SITE) {
+      // site catalogue: the counted quantities as opening balances (no demo POs, receipts or requests)
+      const items = await q(`SELECT p.item_id, p.warehouse_id, i.name_ar FROM item_warehouse_policy p JOIN item i ON i.id = p.item_id ORDER BY i.item_code`);
+      let posts = 0;
+      await as(c, sys, async () => {
+        for (const it of items) {
+          const qty = SITE_QTY.get(it.name_ar) ?? 0;
+          if (qty <= 0) continue;
+          const bins = await suggestBins(c as any, { itemId: it.item_id, warehouseId: it.warehouse_id, qty, limit: 1 });
+          if (!bins.length) throw new Error(`no bin for ${it.name_ar}`);
+          await post(c as any, { docType: "OPENING", docNo: "OB-SITE", movement: "OPENING", itemId: it.item_id, locationId: bins[0].locationId, qty, unitCost: 0,
+            notes: "رصيد افتتاحي من جرد الموقع" });
+          posts++;
+        }
+      });
+      log(`seed: site opening balances — ${posts} items with stock`);
+      return;
+    }
 
     // ---------------------------------------------------------------- opening balances (through the posting engine)
     const policies = await q(`SELECT p.item_id, p.warehouse_id, p.min_qty, p.max_qty, p.reorder_point, i.item_code, i.track_batch, i.track_serial, i.track_expiry,

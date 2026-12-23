@@ -6,6 +6,10 @@
 //                       created with APP_DB_PASSWORD and used; if the database refuses CREATE ROLE, the owner
 //                       connection is used and a warning is logged.
 //   SEED_MODE           "demo" loads the demonstration data set once (testing only); anything else seeds nothing.
+//   SEED_CATALOG        "site" seeds the site's real items and counted quantities instead of the demo catalogue.
+//   RESET_DATA_TOKEN    one-time full reset: when set to a value not yet applied, ALL data is erased (schema dropped)
+//                       and the database is rebuilt and reseeded; the value is then stored, so later restarts with
+//                       the same value change nothing. Use a new value for another reset. Never set it in production.
 import pg from "pg";
 
 const env = process.env;
@@ -51,11 +55,39 @@ async function prepare() {
   }
 }
 
+/** One-time reset keyed by RESET_DATA_TOKEN (see above). Returns the token to record after seeding. */
+async function resetOnce(): Promise<string | null> {
+  const token = env.RESET_DATA_TOKEN?.trim();
+  if (!token) return null;
+  const c = new pg.Client({ connectionString: owner });
+  await c.connect();
+  try {
+    const has = (await c.query("SELECT to_regclass('public.setting') IS NOT NULL AS ok")).rows[0].ok;
+    const done = has && (await c.query("SELECT value FROM setting WHERE key = 'boot.reset_token'")).rows[0]?.value === token;
+    if (done) { log(`reset ${token} already applied`); return null; }
+    log(`RESET ${token}: erasing all data and rebuilding the database`);
+    await c.query("DROP SCHEMA public CASCADE");
+    await c.query("CREATE SCHEMA public");
+    return token;
+  } finally {
+    await c.end();
+  }
+}
+
+const resetToken = await resetOnce();
 await prepare();
 const { migrate } = await import("./db/migrate.ts");
 await migrate(owner, role, (m) => console.log(m));
 if (env.SEED_MODE === "demo") {
   const { seed } = await import("../seed/seed.ts");
   await seed(env.DATABASE_URL!, (m) => console.log(m));
+}
+if (resetToken) {
+  const c = new pg.Client({ connectionString: owner });
+  await c.connect();
+  await c.query(`INSERT INTO setting (key, value, description_ar, description_en) VALUES ('boot.reset_token', $1, 'آخر إعادة تهيئة كاملة للبيانات', 'Last full data reset')
+                 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify(resetToken)]);
+  await c.end();
+  log(`reset ${resetToken} complete`);
 }
 await import("./index.ts");

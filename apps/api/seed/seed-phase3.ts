@@ -77,6 +77,7 @@ export async function seedPhase3(databaseUrl = config.databaseUrl, log = console
                      'نسبة التسامح في فروقات الجرد حسب فئة ABC', 'Count variance tolerance % by ABC class') ON CONFLICT (key) DO NOTHING`);
       await c.query("SELECT classify_abc()");
     });
+    if (process.env.SEED_CATALOG === "site") { log("seed: phase 3 settings (site catalogue: no demo transactions)"); return; }
 
     /** Free, untracked, available stock in a warehouse (largest first). */
     const freeStock = (wh: string, n: number, skip = 0) => q(`SELECT v.item_id, v.location_id, v.qty_free, v.id AS balance_id, i.item_code, v.full_code, l.barcode

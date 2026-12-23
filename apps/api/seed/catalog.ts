@@ -12,6 +12,7 @@ export const UOMS: [string, string, string, string][] = [
   ["REAM", "رزمة", "Ream", "count"], ["SET", "طقم", "Set", "count"], ["PAIR", "زوج", "Pair", "count"], ["ROLL", "لفة", "Roll", "count"],
   ["BAG", "كيس", "Bag", "count"], ["KG", "كيلوجرام", "Kilogram", "weight"], ["TON", "طن", "Tonne", "weight"], ["L", "لتر", "Litre", "volume"],
   ["DRUM", "برميل", "Drum", "count"], ["M", "متر", "Metre", "length"], ["VIAL", "قارورة", "Vial", "count"], ["DOSE", "جرعة", "Dose", "count"],
+  ["PCK", "عبوة", "Pack", "count"], ["BDL", "شدة", "Bundle", "count"],
 ];
 
 export const CATALOG: CategoryDef[] = [

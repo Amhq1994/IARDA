@@ -39,6 +39,7 @@ export async function seedPhase4(databaseUrl = config.databaseUrl, log = console
         ('PR', 1, 0, 'warehouse_manager', NULL, 48, 'مدير المستودع — جميع طلبات الشراء', 'Warehouse manager — all requisitions'),
         ('PR', 2, 100000.01, 'role', 'FIN', 72, 'المالية — طلبات شراء أكثر من 100,000 ر.س', 'Finance — requisitions above SAR 100,000')`);
     });
+    if (process.env.SEED_CATALOG === "site") { log("seed: phase 4–5 settings (site catalogue: no demo transactions)"); return; }
 
     // ---------------------------------------------------------------- legacy consumption history (12 months before go-live)
     const pols = await q(`SELECT p.item_id, p.warehouse_id, p.max_qty, p.reorder_point, i.standard_cost, i.abc_class, i.track_serial FROM item_warehouse_policy p

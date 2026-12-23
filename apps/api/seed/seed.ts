@@ -8,10 +8,13 @@ import { encrypt } from "../src/lib/crypto.ts";
 import { hashPassword } from "../src/auth/routes.ts";
 import { CATALOG, UOMS } from "./catalog.ts";
 import { seedPhase2 } from "./seed-phase2.ts";
+import { SITE_CATALOG } from "./site-catalog.ts";
 import { seedPhase3 } from "./seed-phase3.ts";
 import { seedPhase4 } from "./seed-phase4.ts";
 
 export const DEMO_PASSWORD = "Iarda@2026!";
+/** SEED_CATALOG=site: the site's real items and opening quantities instead of the demo catalogue and demo transactions. */
+export const SITE = process.env.SEED_CATALOG === "site";
 
 const ORG = [
   ["EXE", "الإدارة التنفيذية", "Executive Office", "agency", null, "CC100", 0],
@@ -216,7 +219,7 @@ export async function seed(databaseUrl = config.databaseUrl, log = console.log) 
     const users = { mdo: userId.mdo, wm: userId["wm.cons"], reqEnv: userId["req.env"], reqMnt: userId["req.mnt"], planner: userId.planner };
     let n = 0;
     const allItems: { id: string; cat: string; group: string; type: string; ved: string; cost: number; uom: string }[] = [];
-    for (const cat of CATALOG) {
+    for (const cat of SITE ? SITE_CATALOG : CATALOG) {
       const catId = (await q(`INSERT INTO item_category (code, name_ar, name_en, level, gl_inventory_account, gl_expense_account, valuation_method, is_critical)
         VALUES ($1,$2,$3,'category',$4,$5,'WAVG',$6) RETURNING id`, [cat.code, cat.ar, cat.en, cat.gl, `5${cat.gl.slice(1)}`, !!cat.critical])).rows[0].id;
       for (const g of cat.groups) {
@@ -233,13 +236,13 @@ export async function seed(databaseUrl = config.databaseUrl, log = console.log) 
           if (cat.code === "ITE") specs["الضمان / Warranty"] = "36 months";
           if (cat.code === "HSP" && /milk|juice|laban/i.test(en)) specs["التخزين / Storage"] = "Cool & dry, below 25 °C";
           // lifecycle mix for demo: a few requests/drafts/pending items, one blocked
-          const status = n % 47 === 0 ? "pending_approval" : n % 61 === 0 ? "draft" : n === 199 ? "requested" : n === 123 ? "blocked" : "active";
+          const status = SITE ? "active" : n % 47 === 0 ? "pending_approval" : n % 61 === 0 ? "draft" : n === 199 ? "requested" : n === 123 ? "blocked" : "active";
           const requester = status === "requested" ? users.reqEnv : status === "pending_approval" && n % 2 ? users.reqMnt : users.mdo;
           const row = (await q(`INSERT INTO item (item_code, name_ar, name_en, description_ar, specs, group_id, item_type, base_uom_id, track_batch, track_serial,
               track_expiry, shelf_life_days, unit_weight_kg, unit_volume_m3, storage_conditions, ved_class, standard_cost, status, status_reason,
               requested_by, created_by, submitted_by, approved_by, approved_at, hazard_class)
             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25) RETURNING id`,
-            [code, ar, en, null, JSON.stringify(specs), gId, type, uomId[uom], batch, serial, expiry, shelf, kg, m3,
+            [code, ar, en, null, JSON.stringify(specs), gId, type, uomId[uom], batch, serial, expiry, shelf, SITE ? null : kg, SITE ? null : m3,
              cat.code === "HSP" ? "مكان جاف وبارد بعيداً عن أشعة الشمس" : cat.code === "CLN" ? "بعيداً عن المواد الغذائية" : null,
              ved, cost, status, status === "blocked" ? "بانتظار تحديث المواصفة الفنية" : null,
              requester, users.mdo, status === "pending_approval" ? users.mdo : null,
@@ -279,7 +282,7 @@ export async function seed(databaseUrl = config.databaseUrl, log = console.log) 
       if (it.type === "non_stock") continue;
       const whs = STOCKED_IN[it.cat] ?? ["CLN"];
       for (const code of whs) {
-        const scale = it.cost > 1000 ? 1 : it.cost > 200 ? 4 : it.cost > 40 ? 15 : 40;
+        const scale = SITE ? 4 : it.cost > 1000 ? 1 : it.cost > 200 ? 4 : it.cost > 40 ? 15 : 40;
         const safety = Math.max(1, Math.round(scale * (it.ved === "V" ? 0.6 : 0.3)));
         const min = safety + Math.round(scale * 0.4);
         const rop = Math.max(min, safety + Math.round(scale * 0.7));
@@ -304,7 +307,7 @@ export async function seed(databaseUrl = config.databaseUrl, log = console.log) 
     }
 
     await q("COMMIT");
-    log(`seed: ${USERS.length} users, ${WAREHOUSES.length} warehouses, ${binCount} bins, ${n} items — demo password: ${DEMO_PASSWORD}`);
+    log(`seed: ${USERS.length} users, ${WAREHOUSES.length} warehouses, ${binCount} bins, ${n} ${SITE ? "site" : "demo"} items — demo password: ${DEMO_PASSWORD}`);
     await client.end();
     await seedPhase2(databaseUrl, log);
     await seedPhase3(databaseUrl, log);
