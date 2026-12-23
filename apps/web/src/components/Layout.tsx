@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth, setLanguage } from "../auth";
@@ -62,6 +62,16 @@ export function Layout() {
   const lang = i18n.language as "ar" | "en";
   const name = lang === "ar" ? me?.nameAr : me?.nameEn;
   const initial = (name ?? "?").trim().charAt(0);
+  // collapsible sidebar groups: remembered per browser; the group holding the current page always opens
+  const [expanded, setExpanded] = useState<Record<string, boolean>>(() => {
+    try { return JSON.parse(localStorage.getItem("nav.expanded") ?? "{}"); } catch { return {}; }
+  });
+  const isActive = (to: string) => (to === "/" ? loc.pathname === "/" : loc.pathname.startsWith(to));
+  const activeGroup = NAV.find((g) => g.items.some((i) => isActive(i.to)))?.key;
+  useEffect(() => {
+    if (activeGroup && !expanded[activeGroup]) setExpanded((e) => ({ ...e, [activeGroup]: true }));
+  }, [activeGroup]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { localStorage.setItem("nav.expanded", JSON.stringify(expanded)); }, [expanded]);
 
   return (
     <div className="app">
@@ -87,14 +97,23 @@ export function Layout() {
         </div>
       </header>
 
-      <nav className={`app-sidebar${open ? " is-open" : ""}`} aria-label={t("nav.menu")} onClick={() => setOpen(false)}>
+      <nav className={`app-sidebar${open ? " is-open" : ""}`} aria-label={t("nav.menu")}>
         {NAV.map((g) => {
           const items = g.items.filter((i) => (!i.perms || can(...i.perms)) && (lite ? LITE_PATHS.has(i.to) : !i.liteOnly));
           if (!items.length) return null;
+          const single = g.key === "nav.main"; // the dashboard link needs no group header
+          const show = single || !!expanded[g.key];
+          const id = `nav-${g.key.replace(/\W/g, "-")}`;
           return (
-            <div key={g.key}>
-              <div className="nav-label">{t(g.key)}</div>
-              <ul className="nav">
+            <div key={g.key} className={`nav-group${show ? " is-expanded" : ""}`}>
+              {!single && (
+                <button type="button" className={`nav-group__head${activeGroup === g.key ? " has-active" : ""}`} aria-expanded={show} aria-controls={id}
+                  onClick={() => setExpanded((e) => ({ ...e, [g.key]: !show }))}>
+                  <span>{t(g.key)}</span><span className="nav-group__count">{items.length}</span>
+                  <span className="nav-group__chev" aria-hidden="true">▾</span>
+                </button>
+              )}
+              {show && <ul className="nav" id={id} onClick={() => setOpen(false)}>
                 {items.map((i) => (
                   <li key={i.to}>
                     {i.soon ? (
@@ -109,7 +128,7 @@ export function Layout() {
                     )}
                   </li>
                 ))}
-              </ul>
+              </ul>}
             </div>
           );
         })}

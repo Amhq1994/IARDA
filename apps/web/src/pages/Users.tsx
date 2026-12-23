@@ -7,6 +7,7 @@ import { api } from "../api";
 import { useAuth } from "../auth";
 import { Alert, Empty, Field, Icon, Loading, Modal, PageHead, Pagination, Section, StatusBadge, toast } from "../components/ui";
 import { errorText, fmtDate, useL } from "../util";
+import { useEnabledRoles } from "../mode";
 import { AuditTimeline } from "./Audit";
 
 export function UsersPage() {
@@ -153,6 +154,7 @@ function AssignRoleModal({ userId, warehouses, onClose, onDone }: { userId: stri
   const L = useL();
   const [role, setRole] = useState("");
   const [whs, setWhs] = useState<string[]>([]);
+  const enabled = useEnabledRoles();
   const scope = role ? (ROLES as any)[role].scope : "";
   return (
     <Modal title={t("admin.assignRole")} onClose={onClose} footer={<><button className="btn btn--secondary" onClick={onClose}>{t("common.cancel")}</button>
@@ -161,7 +163,7 @@ function AssignRoleModal({ userId, warehouses, onClose, onDone }: { userId: stri
         catch (e) { toast.error(errorText(e, lang)); }
       }}>{t("common.save")}</button></>}>
       <Field label={t("admin.roles")} required><select className="select" value={role} onChange={(e) => setRole(e.target.value)}>
-        <option value=""></option>{Object.entries(ROLES).map(([k, v]) => <option key={k} value={k}>{k} — {v[lang]}</option>)}</select></Field>
+        <option value=""></option>{Object.entries(ROLES).filter(([k]) => !enabled || enabled.includes(k)).map(([k, v]) => <option key={k} value={k}>{v[lang]}</option>)}</select></Field>
       {["warehouse", "tasks"].includes(scope) && (
         <Field label={t("admin.scopeWarehouses")}>
           <div className="checks">{warehouses.map((w) => (

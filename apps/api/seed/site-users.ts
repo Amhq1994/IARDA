@@ -7,12 +7,18 @@
 import pg from "pg";
 
 const VERSION = "v1";
+/** System admin, warehouse manager, storekeeper, warehouse worker (counting), department manager, requester. */
+export const SITE_ROLES = ["ADM", "WM", "SK", "WW", "DM", "REQ"];
 
 export async function applySiteUsers(databaseUrl: string, log = console.log) {
   const c = new pg.Client({ connectionString: databaseUrl });
   await c.connect();
   const q = async (sql: string, p: unknown[] = []) => (await c.query(sql, p)).rows;
   try {
+    // roles offered when assigning a role (kept short for the site; editable in Settings → Roles in use)
+    await c.query(`INSERT INTO setting (key, value, description_ar, description_en)
+                   VALUES ('roles.enabled', $1, 'الأدوار المستخدمة عند إسناد الأدوار', 'Roles offered when assigning roles') ON CONFLICT (key) DO NOTHING`,
+      [JSON.stringify(SITE_ROLES)]);
     if ((await q("SELECT value FROM setting WHERE key = 'site.users_applied'"))[0]?.value === VERSION) return;
     const sys = (await q("SELECT id FROM app_user WHERE username = 'system'"))[0]?.id;
     const owner = (await q("SELECT id FROM app_user WHERE username = 'admin' AND deleted_at IS NULL"))[0]?.id;

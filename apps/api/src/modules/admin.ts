@@ -2,7 +2,7 @@
 // matrix, settings, delegations register. System Admins cannot post stock transactions.
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { PERMISSIONS } from "@iarda/shared";
+import { PERMISSIONS, ROLES } from "@iarda/shared";
 import { pool, one, many, withTx } from "../db/pool.ts";
 import { E, ApiError } from "../lib/errors.ts";
 import { parse, listQuery, orderBy, uuid, idParam, nameAr, nameEn, versionField } from "../lib/http.ts";
@@ -183,6 +183,10 @@ export async function adminRoutes(app: FastifyInstance) {
     const { key } = parse(z.object({ key: z.string().max(80) }), req.params);
     const b = parse(z.object({ value: z.unknown(), version: versionField }), req.body);
     if (key === "app.mode" && b.value !== "full" && b.value !== "lite") throw E.invalid([{ path: "value", message: "must_be_full_or_lite" }]);
+    if (key === "roles.enabled" && b.value !== null
+        && !(Array.isArray(b.value) && b.value.includes("ADM") && b.value.every((r) => typeof r === "string" && r in ROLES))) {
+      throw E.invalid([{ path: "value", message: "role_codes_including_ADM" }]);
+    }
     return withTx(txCtx(req), async (c) => {
       const cur = await one(c, "SELECT version FROM setting WHERE key = $1 FOR UPDATE", [key]);
       if (!cur) throw E.notFound("setting");

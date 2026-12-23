@@ -56,6 +56,7 @@ export const WAREHOUSE_TYPES = {
   consumables: { ar: "مستهلكات", en: "Consumables" },
   assets: { ar: "أصول", en: "Assets" },
   scrap: { ar: "هالك", en: "Scrap & obsolete" },
+  nursery: { ar: "مشتل", en: "Nursery" },
 } as const;
 
 export const PICKING_RULES = ["FIFO", "FEFO", "LIFO"] as const;

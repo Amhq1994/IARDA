@@ -103,12 +103,44 @@ const SETTINGS: [string, unknown, string, string][] = [
 ];
 
 /** Valid EAN-13 with the Saudi GS1 prefix 628. */
-function ean13(n: number): string {
+export function ean13(n: number): string {
   const base = `628${String(1_000_000_000 + n).slice(1)}`.slice(0, 12);
   const sum = [...base].reduce((s, d, i) => s + Number(d) * (i % 2 ? 3 : 1), 0);
   return base + ((10 - (sum % 10)) % 10);
 }
 const pad = (n: number, w = 2) => String(n).padStart(w, "0");
+
+
+export type Layout = { storage: readonly number[]; picking: readonly number[]; other: readonly number[] };
+/** Zones → aisles → racks → bins for one warehouse; returns the number of bins created. */
+export async function buildStructure(q: (sql: string, p?: unknown[]) => Promise<pg.QueryResult>, warehouseId: string, code: string, layout: Layout) {
+  let binCount = 0;
+  let seq = 0;
+  for (const [type, z] of Object.entries(ZONE_TYPES)) {
+    const zone = (await q(`INSERT INTO location (warehouse_id, level, code, full_code, name_ar, name_en, zone_type, barcode, temperature_controlled)
+      VALUES ($1,'zone',$2,$3,$4,$5,$6,$3,$7) RETURNING id, full_code`,
+      [warehouseId, z.code, `${code}-${z.code}`, `منطقة ${z.ar}`, `${z.en} zone`, type, code === "HSP" && type === "storage"])).rows[0];
+    const [aisles, racks, bins] = type === "storage" ? layout.storage : type === "picking" ? layout.picking : layout.other;
+    for (let a = 1; a <= aisles; a++) {
+      const aisle = (await q(`INSERT INTO location (warehouse_id, parent_id, level, code, full_code, barcode) VALUES ($1,$2,'aisle',$3,$4,$4) RETURNING id, full_code`,
+        [warehouseId, zone.id, `A${pad(a)}`, `${zone.full_code}-A${pad(a)}`])).rows[0];
+      for (let r = 1; r <= racks; r++) {
+        const rack = (await q(`INSERT INTO location (warehouse_id, parent_id, level, code, full_code, barcode) VALUES ($1,$2,'rack',$3,$4,$4) RETURNING id, full_code`,
+          [warehouseId, aisle.id, `R${pad(r)}`, `${aisle.full_code}-R${pad(r)}`])).rows[0];
+        for (let b = 1; b <= bins; b++) {
+          const velocity = type === "picking" ? "fast" : a <= 2 ? "fast" : a <= Math.ceil(aisles * 0.6) ? "medium" : "slow";
+          const heavy = b === 1; // ground level bins carry more weight
+          await q(`INSERT INTO location (warehouse_id, parent_id, level, code, full_code, barcode, max_weight_kg, max_volume_m3, velocity_class, pick_sequence, hazmat_allowed)
+            VALUES ($1,$2,'bin',$3,$4,$4,$5,$6,$7,$8,$9)`,
+            [warehouseId, rack.id, `B${pad(b)}`, `${rack.full_code}-B${pad(b)}`, heavy ? 1500 : 600, heavy ? 2.4 : 1.2, velocity, ++seq,
+             ["SPR", "CLN"].includes(code) && type === "storage" && a === aisles]);
+          binCount++;
+        }
+      }
+    }
+  }
+  return binCount;
+}
 
 export async function seed(databaseUrl = config.databaseUrl, log = console.log) {
   const client = new pg.Client({ connectionString: databaseUrl });
@@ -181,30 +213,7 @@ export async function seed(databaseUrl = config.databaseUrl, log = console.log) 
       const mgr = userId[w.mgr];
       whId[w.code] = (await q(`INSERT INTO warehouse (code, name_ar, name_en, warehouse_type, city, latitude, longitude, manager_user_id, default_picking_rule)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`, [w.code, w.ar, w.en, w.type, w.city, w.lat, w.lng, mgr, w.rule])).rows[0].id;
-      let seq = 0;
-      for (const [type, z] of Object.entries(ZONE_TYPES)) {
-        const zone = (await q(`INSERT INTO location (warehouse_id, level, code, full_code, name_ar, name_en, zone_type, barcode, temperature_controlled)
-          VALUES ($1,'zone',$2,$3,$4,$5,$6,$3,$7) RETURNING id, full_code`,
-          [whId[w.code], z.code, `${w.code}-${z.code}`, `منطقة ${z.ar}`, `${z.en} zone`, type, w.code === "HSP" && type === "storage"])).rows[0];
-        const [aisles, racks, bins] = type === "storage" ? w.layout.storage : type === "picking" ? w.layout.picking : w.layout.other;
-        for (let a = 1; a <= aisles; a++) {
-          const aisle = (await q(`INSERT INTO location (warehouse_id, parent_id, level, code, full_code, barcode) VALUES ($1,$2,'aisle',$3,$4,$4) RETURNING id, full_code`,
-            [whId[w.code], zone.id, `A${pad(a)}`, `${zone.full_code}-A${pad(a)}`])).rows[0];
-          for (let r = 1; r <= racks; r++) {
-            const rack = (await q(`INSERT INTO location (warehouse_id, parent_id, level, code, full_code, barcode) VALUES ($1,$2,'rack',$3,$4,$4) RETURNING id, full_code`,
-              [whId[w.code], aisle.id, `R${pad(r)}`, `${aisle.full_code}-R${pad(r)}`])).rows[0];
-            for (let b = 1; b <= bins; b++) {
-              const velocity = type === "picking" ? "fast" : a <= 2 ? "fast" : a <= Math.ceil(aisles * 0.6) ? "medium" : "slow";
-              const heavy = b === 1; // ground level bins carry more weight
-              await q(`INSERT INTO location (warehouse_id, parent_id, level, code, full_code, barcode, max_weight_kg, max_volume_m3, velocity_class, pick_sequence, hazmat_allowed)
-                VALUES ($1,$2,'bin',$3,$4,$4,$5,$6,$7,$8,$9)`,
-                [whId[w.code], rack.id, `B${pad(b)}`, `${rack.full_code}-B${pad(b)}`, heavy ? 1500 : 600, heavy ? 2.4 : 1.2, velocity, ++seq,
-                 ["SPR", "CLN"].includes(w.code) && type === "storage" && a === aisles]);
-              binCount++;
-            }
-          }
-        }
-      }
+      binCount += await buildStructure(q, whId[w.code], w.code, w.layout);
     }
     // a couple of blocked bins for realism
     await q(`UPDATE location SET is_blocked = true, block_reason = 'صيانة الرفوف' WHERE full_code IN ('CLN-STR-A06-R05-B05','HSP-STR-A04-R05-B04')`);

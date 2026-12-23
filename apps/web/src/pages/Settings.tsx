@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "../api";
 import { Loading, PageHead, toast } from "../components/ui";
 import { errorText, fmtDate, useL } from "../util";
+import { ROLES } from "@iarda/shared";
 
 export function SettingsPage() {
   const { t, i18n } = useTranslation();
@@ -35,6 +36,31 @@ export function SettingsPage() {
               <button className={`btn ${m.value === "full" ? "btn--primary" : "btn--secondary"}`} onClick={() => m.value !== "full" && setMode("full")}>{ar ? "النظام الكامل" : "Full system"}</button>
               <button className={`btn ${m.value === "lite" ? "btn--primary" : "btn--secondary"}`} onClick={() => m.value !== "lite" && setMode("lite")}>{ar ? "الوضع المبسّط" : "Lite mode"}</button>
             </div>
+          </section>
+        );
+      })()}
+      {(() => {
+        const r = q.data.data.find((s: any) => s.key === "roles.enabled");
+        if (!r) return null;
+        const ar = i18n.language === "ar";
+        const on: string[] = r.value ?? Object.keys(ROLES);
+        const toggle = async (code: string, checked: boolean) => {
+          const value = Object.keys(ROLES).filter((k) => k === "ADM" || (k === code ? checked : on.includes(k)));
+          try {
+            await api.put("/api/settings/roles.enabled", { value, version: r.version });
+            toast.success(t("common.saved")); qc.invalidateQueries({ queryKey: ["settings"] }); qc.invalidateQueries({ queryKey: ["config"] });
+          } catch (e) { toast.error(errorText(e, i18n.language)); }
+        };
+        return (
+          <section className="card section">
+            <b>{ar ? "الأدوار المستخدمة" : "Roles in use"}</b>
+            <p className="muted" style={{ margin: "4px 0 12px" }}>{ar
+              ? "الأدوار التي تظهر عند إسناد دور لمستخدم. إخفاء دور لا يحذفه ولا يسحبه ممن يحمله."
+              : "Roles offered when assigning a role to a user. Hiding a role neither deletes it nor revokes it from its holders."}</p>
+            <div className="checks">{Object.entries(ROLES).map(([k, v]) => (
+              <label key={k} className="check"><input type="checkbox" checked={k === "ADM" || on.includes(k)} disabled={k === "ADM"}
+                onChange={(e) => toggle(k, e.target.checked)} />{v[ar ? "ar" : "en"]}</label>
+            ))}</div>
           </section>
         );
       })()}

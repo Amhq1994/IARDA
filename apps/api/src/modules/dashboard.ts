@@ -79,6 +79,25 @@ export async function dashboardRoutes(app: FastifyInstance) {
              WHERE p.deleted_at IS NULL ${wf("p.warehouse_id")} AND NOT EXISTS (SELECT 1 FROM v_pickable_stock s WHERE s.item_id = p.item_id AND s.warehouse_id = p.warehouse_id)) AS critical_stockouts,
           (SELECT count(DISTINCT b.lot_id)::int FROM stock_balance b JOIN stock_lot l ON l.id = b.lot_id
              WHERE b.qty_on_hand > 0 AND l.expiry_date <= current_date + 30 ${wf("b.warehouse_id")}) AS expiring_30d`, wp);
+      // compact per-warehouse stock summary and the items closest to running out (simplified home page)
+      out.byWarehouse = await many(pool, `SELECT w.id, w.code, w.name_ar, w.name_en,
+          count(p.item_id)::int AS items,
+          count(p.item_id) FILTER (WHERE s.on_hand > 0)::int AS in_stock,
+          coalesce(sum(s.on_hand), 0) AS qty,
+          count(p.item_id) FILTER (WHERE s.free <= coalesce(p.reorder_point, p.min_qty, 0))::int AS low
+        FROM warehouse w
+        JOIN item_warehouse_policy p ON p.warehouse_id = w.id AND p.deleted_at IS NULL
+        JOIN item i ON i.id = p.item_id AND i.deleted_at IS NULL AND i.status = 'active'
+        LEFT JOIN LATERAL (SELECT coalesce(sum(b.qty_on_hand), 0) AS on_hand,
+                                  coalesce(sum(b.qty_on_hand) FILTER (WHERE b.stock_status = 'available'), 0) - coalesce(sum(b.qty_reserved), 0) AS free
+                             FROM stock_balance b WHERE b.item_id = p.item_id AND b.warehouse_id = w.id) s ON true
+        WHERE w.deleted_at IS NULL ${wf("w.id")} GROUP BY w.id ORDER BY w.code`, wp);
+      out.lowStock = await many(pool, `SELECT i.id AS item_id, i.item_code, i.name_ar, i.name_en, w.code AS warehouse_code, s.free, coalesce(p.reorder_point, p.min_qty) AS rop
+        FROM item_warehouse_policy p JOIN item i ON i.id = p.item_id AND i.deleted_at IS NULL AND i.status = 'active' JOIN warehouse w ON w.id = p.warehouse_id
+        LEFT JOIN LATERAL (SELECT coalesce(sum(b.qty_on_hand) FILTER (WHERE b.stock_status = 'available'), 0) - coalesce(sum(b.qty_reserved), 0) AS free
+                             FROM stock_balance b WHERE b.item_id = p.item_id AND b.warehouse_id = w.id) s ON true
+        WHERE p.deleted_at IS NULL AND i.item_type <> 'non_stock' ${wf("w.id")} AND s.free <= coalesce(p.reorder_point, p.min_qty, 0)
+        ORDER BY s.free, i.item_code LIMIT 8`, wp);
       out.kpis = await computeKpis(pool, whScope === "all" ? "all" : (whScope as string[]));
       out.control = await one(pool, `SELECT
           (SELECT count(*)::int FROM transfer_order t WHERE t.status = 'in_transit' ${whScope === "all" ? "" : "AND (t.from_warehouse_id = ANY($1) OR t.to_warehouse_id = ANY($1))"}) AS in_transit,

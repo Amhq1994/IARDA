@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { Alert, Loading, PageHead, toast } from "../components/ui";
+import { useEnabledRoles } from "../mode";
 import { errorText, useL } from "../util";
 
 const MODULES: Record<string, [string, string]> = {
@@ -25,8 +26,10 @@ export function RolesPage() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["roles"], queryFn: () => api.get("/api/roles") });
   const editable = can("admin.roles");
+  const enabled = useEnabledRoles();
   if (q.isLoading) return <Loading />;
-  const { roles, permissions } = q.data;
+  const { permissions } = q.data;
+  const roles = q.data.roles.filter((r: any) => !enabled || enabled.includes(r.code) || r.user_count > 0);
   const modules = [...new Set<string>(permissions.map((p: any) => p.module))];
 
   async function toggle(role: string, key: string, granted: boolean) {

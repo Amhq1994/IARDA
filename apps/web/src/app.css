@@ -209,3 +209,20 @@ textarea.input { height: auto; min-height: 88px; padding-block: 10px; resize: ve
 /* lite mode (الوضع المبسّط) header pill */
 .mode-pill { display: inline-flex; align-items: center; margin-inline-start: 10px; padding: 2px 10px; border-radius: 999px;
   background: var(--iarda-gold); color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; }
+
+/* collapsible sidebar groups */
+.nav-group { margin-top: 4px; position: relative; z-index: 1; }
+.nav-group__head {
+  width: 100%; display: flex; align-items: center; gap: 8px; cursor: pointer;
+  background: transparent; border: 0; color: rgba(255, 255, 255, 0.82); font: inherit; font-size: 14px; font-weight: 600;
+  padding: 10px var(--iarda-space-3); border-radius: var(--iarda-radius); text-align: start;
+}
+.nav-group__head:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
+.nav-group__head:focus-visible { outline: 2px solid var(--iarda-sand); outline-offset: 1px; }
+.nav-group__head.has-active { color: var(--iarda-sand); }
+.nav-group__head > span:first-child { flex: 1; }
+.nav-group__count { font-size: 11px; font-weight: 600; min-width: 20px; padding: 0 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); text-align: center; }
+.nav-group__chev { transition: transform .15s ease; font-size: 12px; opacity: .8; }
+.nav-group:not(.is-expanded) .nav-group__chev { transform: rotate(-90deg); }
+[dir="rtl"] .nav-group:not(.is-expanded) .nav-group__chev { transform: rotate(90deg); }
+.nav-group.is-expanded > .nav { padding-inline-start: 8px; margin-bottom: 6px; }

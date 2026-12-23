@@ -86,6 +86,8 @@ if (env.SEED_MODE === "demo") {
 if (env.SEED_CATALOG === "site") {
   const { applySiteUsers } = await import("../seed/site-users.ts");
   await applySiteUsers(owner, (m) => console.log(m));
+  const { applySiteNursery } = await import("../seed/site-nursery.ts");
+  await applySiteNursery(owner, (m) => console.log(m));
 }
 if (resetToken) {
   const c = new pg.Client({ connectionString: owner });

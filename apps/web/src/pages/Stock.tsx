@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, type Page } from "../api";
@@ -11,8 +11,9 @@ export function StockPage() {
   const { t } = useTranslation();
   const L = useL();
   const whs = useQuery({ queryKey: ["warehouses"], queryFn: () => api.get("/api/warehouses") });
-  const [wh, setWh] = useState("");
-  const [below, setBelow] = useState("");
+  const [sp] = useSearchParams(); // links from the home page: ?warehouseId=…&below=rop
+  const [wh, setWh] = useState(sp.get("warehouseId") ?? "");
+  const [below, setBelow] = useState(sp.get("below") ?? "");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const r = useQuery({ queryKey: ["stock", wh, below, q, page], queryFn: () => api.get<Page<any>>("/api/stock", { warehouseId: wh, below, q, page }), placeholderData: (p) => p });

@@ -25,6 +25,7 @@ const drcBody = z.object({
 export async function liteRoutes(app: FastifyInstance) {
   app.get("/api/config", { preHandler: requireAuth, schema: { tags: ["lite"], summary: "Operating mode (full / lite)" } }, async () => ({
     mode: await setting(pool, "app.mode", "full"),
+    roles: await setting<string[] | null>(pool, "roles.enabled", null), // roles offered when assigning (null = all)
   }));
 
   app.get("/api/direct-receipts", { preHandler: requirePerm("receipt.execute", "warehouse.read"), schema: { tags: ["lite"] } }, async (req) => {
