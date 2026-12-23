@@ -28,7 +28,11 @@ services:
       - key: INTEGRATION_SECRET
         generateValue: true
       - key: SEED_MODE
-        value: demo           # loads the demonstration data once; set to "none" for an empty system
+        value: demo           # loads the demonstration users and settings once; set to "none" for an empty system
+      - key: SEED_CATALOG
+        value: site           # the site's real items and counted quantities (no demo items or demo transactions)
+      - key: RESET_DATA_TOKEN
+        value: site-2026-12-23  # one-time: erases all data and reseeds once per new value; same value later = no-op
       - key: SESSION_IDLE_MINUTES
         value: "30"
 

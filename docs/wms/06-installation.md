@@ -69,3 +69,18 @@ Production starts empty (`SEED_MODE` left blank). The production first-run setup
 ## Verified
 
 The image was built and started against an empty PostgreSQL 16 database owned by a non-superuser account, the way Render provides it: the runtime role was created, all 11 migrations applied, the demo data loaded (28 users, 5 warehouses, 200 items), sign-in worked in the browser, a restart re-applied nothing, and the app ran as the unprivileged user with a root-owned empty disk mounted at `/data`. A second run on a database that refuses `CREATE ROLE` fell back to the owner connection with a warning. PDF export needs the Chromium layer, which this test environment could not download; Render's builder downloads it normally.
+
+## بيانات الموقع الحقيقية وإعادة التهيئة (Render)
+
+- `SEED_CATALOG=site`: يُنشئ النظام أصناف الموقع الحقيقية وأرصدتها المجرودة بدل الأصناف التجريبية الـ200، وبدون حركات تجريبية.
+  مصدر البيانات `apps/api/seed/site-catalog.ts`:
+  - **النظافة (27 صنفاً) وقطع غيار الصيانة (35 صنفاً):** من جرد 20-12-2026.
+  - **الضيافة (21 صنفاً):** من حصر 30-11-2026.
+  - الأسعار غير موجودة في المصادر، فتكون التكلفة صفراً حتى أول استلام مسعّر.
+- `RESET_DATA_TOKEN`: إعادة تهيئة كاملة **لمرة واحدة**. عند أول تشغيل بقيمة جديدة:
+  - تُحذف كل البيانات (المخطط بالكامل).
+  - تُعاد قاعدة البيانات وتُعبّأ من جديد.
+  - تُحفظ القيمة في الإعداد `boot.reset_token`.
+  
+  إعادة التشغيل بالقيمة نفسها لا تحذف شيئاً. لإعادة تهيئة أخرى غيّر القيمة.
+  **لا تُستخدم أبداً في خادم الإنتاج.**
