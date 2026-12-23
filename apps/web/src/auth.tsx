@@ -36,8 +36,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refresh: () => qc.invalidateQueries({ queryKey: ["me"] }),
     logout: async () => {
       await api.post("/api/auth/logout").catch(() => {});
-      qc.clear();
+      // Keep the ["me"] query object alive (qc.clear() would detach the mounted observer, so the
+      // signed-out state never reached the UI); drop every other cached query of the previous user.
+      await qc.cancelQueries();
       qc.setQueryData(["me"], null);
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
     },
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
